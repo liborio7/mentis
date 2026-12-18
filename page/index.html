@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Discussion map</title>
+<meta name="claude:search" content="An interactive mind map of a discussion: the topic in a large circle at the centre, themes in filled circles around it and sub-points in white circles, joined by lines. Drag points anywhere, click one for a menu of actions, zoom and pan the canvas. Also called a concept map or discussion map.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121417);--ink:light-dark(#1b1d21,#eceef1);--mute:light-dark(#6a6f78,#9aa1ab);--line:light-dark(#d9dce1,#2c3138);
+--root:#0a9be0;--theme:#0b6aa2;--edge1:#1a86c4;--edge2:light-dark(#8e949c,#6b727b);--leaf:light-dark(#ffffff,#1d2126);--leafline:light-dark(#22252a,#c9ced6);
+--done:light-dark(#9aa0a6,#5c636b);--fork:light-dark(#7b4fd6,#a988f0);--accent:#ff7a1a;--card:light-dark(#ffffff,#1d2126)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Source Sans 3",system-ui,sans-serif;overflow:hidden}
+header{position:fixed;inset:0 0 auto 0;display:flex;gap:12px;align-items:center;padding:10px 14px;z-index:3;pointer-events:none}
+header>*{pointer-events:auto}
+#back{white-space:nowrap;flex:none}
+#topic{font-weight:700;font-size:18px;margin-right:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#stats,#link{font-size:13px;color:var(--mute);white-space:nowrap}
+#link.off{color:var(--accent)}
+button{font:inherit;font-size:14px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;min-height:36px;padding:4px 12px;cursor:pointer}
+button:hover{border-color:var(--mute)}button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.tools{display:flex;gap:6px}.tools button{min-width:36px;padding:4px 8px}
+svg#map{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;user-select:none}
+svg#map.panning{cursor:grabbing}
+.node{cursor:pointer}.node.dragging{cursor:grabbing}
+.node text{font-family:"Source Sans 3",system-ui,sans-serif;pointer-events:none}
+.ring{fill:none;stroke:var(--accent);stroke-width:4}
+.target{fill:none;stroke:var(--fork);stroke-width:4;stroke-dasharray:8 6;opacity:0}
+.node.drop .target{opacity:1;animation:spin 6s linear infinite}
+@keyframes spin{to{stroke-dashoffset:-140}}
+.body{transition:transform .35s cubic-bezier(.34,1.56,.64,1)}
+.node:hover .body,.node:focus-visible .body{transform:scale(1.06)}
+.node.grab .body{transform:scale(.96)}
+.node.dragging .body{transform:scale(1.1);filter:drop-shadow(0 8px 14px rgb(0 0 0/.22))}
+@keyframes pop{0%{transform:scale(.2)}60%{transform:scale(1.12)}100%{transform:scale(1)}}
+.body.pop{animation:pop .5s cubic-bezier(.34,1.56,.64,1)}
+#menu .hint{margin:6px 8px 2px;font-size:12px;color:var(--mute)}
+.pend{opacity:.55}
+@keyframes pulse{50%{opacity:.25}}.busy{fill:var(--accent);animation:pulse 1.2s infinite}
+@media (prefers-reduced-motion:reduce){.busy,.body.pop,.node.drop .target{animation:none}.body{transition:none}}
+#menu{position:fixed;z-index:5;min-width:220px;max-width:300px;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 30px rgb(0 0 0/.18);padding:8px;display:none}
+#menu.on{display:block}
+#menu h3{margin:4px 8px 6px;font-size:15px;line-height:1.25}
+#menu .sum{margin:0 8px 8px;font-size:13px;color:var(--mute);white-space:pre-wrap;max-height:160px;overflow:auto}
+#menu button{display:block;width:100%;text-align:left;border:0;border-radius:8px;min-height:38px;background:none}
+#menu button:hover{background:light-dark(#f1f3f5,#262b31)}
+#menu button.danger{color:#d23c2a}
+#menu form{display:flex;gap:6px;padding:4px}#menu input{flex:1;font:inherit;font-size:16px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+#menu form button{width:auto;background:var(--theme);color:#fff;border:0}
+#side{position:fixed;right:14px;top:64px;z-index:4;width:min(360px,calc(100% - 28px));display:none;flex-direction:column;gap:8px}
+#side.on{display:flex}
+#side .none{margin:0;font-size:14px;color:var(--mute)}
+#sugs .n{display:inline-block;min-width:18px;margin-left:4px;padding:0 5px;border-radius:9px;background:var(--accent);color:#fff;font-size:12px;line-height:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.card h4{margin:0 0 6px;font-size:13px;color:var(--mute);font-weight:600}
+.sug{display:flex;gap:6px;align-items:center;padding:3px 0}.sug span{flex:1}.sug button{min-height:32px;font-size:13px}
+#toast{position:fixed;right:14px;bottom:14px;z-index:6;background:var(--ink);color:var(--bg);border-radius:10px;padding:8px 12px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.on{opacity:1}
+#hint{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+#undo{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:6;display:none;gap:10px;align-items:center;background:var(--ink);color:var(--bg);border-radius:12px;padding:6px 6px 6px 14px;font-size:14px}
+#undo.on{display:flex}#undo button{min-height:30px;background:var(--bg);color:var(--ink);border:0}
+.node.drop .body{transform:scale(1.35)}
+.node.merging .body{transform:scale(.55);opacity:.6}
+.node.adopt .body{transform:scale(1.08)}
+line.fresh{stroke:var(--fork)}
+line{transition:stroke .2s}
+#empty{position:fixed;inset:0;display:grid;place-items:center;color:var(--mute);font-size:17px;pointer-events:none;text-align:center;padding:24px}
+</style></head><body>
+<header><button id="back" hidden title="Back to the whole map">← Whole map</button><div id="topic">Discussion map</div><span id="stats"></span><span id="link">connecting…</span>
+<div class="tools"><button id="zout" aria-label="Zoom out">−</button><button id="zin" aria-label="Zoom in">+</button><button id="fit">Fit</button><button id="tidy" title="Puts every point back in the automatic layout">Tidy</button><button id="sugs" aria-expanded="false" aria-controls="side" title="Points Claude suggests adding">Suggestions</button></div></header>
+<svg id="map" aria-label="Discussion map"><g id="world"><g id="edges"></g><g id="fx"></g><g id="nodes"></g></g></svg>
+<div id="empty">Waiting for the map…</div>
+<div id="side"></div>
+<div id="menu" role="menu"></div>
+<div id="toast" role="status"></div>
+<div id="hint" aria-live="polite"></div>
+<div id="undo" role="status"><span></span><button>Undo</button></div>
+<script>
+{
+const NS='http://www.w3.org/2000/svg'
+const $=id=>document.getElementById(id)
+const svg=$('map'),world=$('world'),edgesG=$('edges'),nodesG=$('nodes'),menu=$('menu')
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches
+// Points by id; '0' is the topic. A point's label (num) is only for show.
+const S={meta:null,points:new Map(),sugs:[],pending:new Map(),bridgeAt:0,view:{x:0,y:0,k:1},fitted:false,drag:null,pan:null,menuFor:null,
+  shown:new Map(),target:new Map(),els:new Map(),lines:new Map(),seen:new Set(),raf:0,dropOn:null,
+  base:{points:new Map(),meta:null,sugs:[]},opt:[]}
+let db=null
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const byNum=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]??-1)-(y[i]??-1);if(d)return d}return 0}
+// While a drop is previewed, S.sim rewires the tree: the dragged point under its new parent, or a merged point's children under the other point.
+const up=key=>{const m=S.sim
+  if(m?.mode==='move'&&key===m.key)return m.on
+  const p=S.points.get(key),was=p&&p.parent&&S.points.has(p.parent)?p.parent:'0'
+  return m?.mode==='merge'&&was===m.key?m.on:was}
+const depth=key=>{let d=0;for(let k=key;k!=='0'&&d<20;k=up(k))d++;return d}
+const under=(key,root)=>{for(let k=key;k!=='0';k=up(k))if(k===root)return true;return false}
+// Zoomed on a point (S.focus), it stands in the middle as the topic does, its sub-points around it.
+const vd=key=>key==='0'?0:S.focus?depth(key)-depth(S.focus):depth(key)
+const inView=key=>!S.focus||key===S.focus||under(key,S.focus)
+const R=d=>d===0?92:d===1?60:46
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2200)}
+
+// ---- layout: saved positions win, the rest radial around their parent ----
+function kids(key){return [...S.points.values()].filter(p=>up(p.id)===key).sort((a,b)=>byNum(a.num,b.num)).map(p=>p.id)}
+// Weights come from the real tree: a previewed drop moves the point, not the rest of the map.
+function leaves(key){const m=S.sim;S.sim=null;try{return weight(key)}finally{S.sim=m}}
+function weight(key){const k=kids(key);return k.length?k.reduce((s,n)=>s+weight(n),0):1}
+function layout(){
+  const pos=new Map(),root=S.meta||{}
+  const rp={x:Number.isFinite(root.x)?root.x:0,y:Number.isFinite(root.y)?root.y:0};pos.set('0',rp)
+  const place=(key,at,a0,a1,d)=>{
+    let list=kids(key);if(!list.length)return
+    // A point dragged next to this one: its siblings-to-be open a gap where the pointer is.
+    const m=S.sim;if(m?.mode==='move'&&m.on===key&&S.drag){
+      const rest=list.filter(n=>n!==m.key),all=rest.reduce((s,n)=>s+leaves(n),0)+leaves(m.key),me=S.drag.at
+      const turn=a=>((a-a0)%(2*Math.PI)+2*Math.PI)%(2*Math.PI),want=turn(Math.atan2(me.y-at.y,me.x-at.x))
+      let i=0,acc=0;for(const n of rest){const mid=(acc+leaves(n)/2)/all*(a1-a0);if(mid>want)break;acc+=leaves(n);i++}
+      list=[...rest.slice(0,i),m.key,...rest.slice(i)];m.before=rest[i]||''}
+    const total=list.reduce((s,n)=>s+leaves(n),0);let a=a0
+    // Children sit on an arc wide enough for their circles; too many for one ring alternate between two.
+    const need=(2*R(d)+14)*list.length/Math.max(.5,a1-a0)
+    const ring=d===1?Math.max(320,need*.9):Math.min(260,Math.max(185,need)),stagger=d>1&&need>260
+    list.forEach((n,i)=>{
+      const share=(a1-a0)*leaves(n)/total,mid=a+share/2,p=S.points.get(n)
+      const dist=ring+(stagger&&i%2?95:0)
+      const auto={x:at.x+Math.cos(mid)*dist,y:at.y+Math.sin(mid)*dist}
+      const me=p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&(!S.focus||S.drag?.key===n)?{x:p.x,y:p.y}:auto
+      pos.set(n,me)
+      const spread=Math.min(Math.PI*.95,Math.max(1,share*1.5))
+      const base=Math.atan2(me.y-at.y,me.x-at.x)
+      place(n,me,base-spread/2,base+spread/2,d+1)
+      a+=share
+    })
+  }
+  if(S.focus){pos.clear();const c={x:0,y:0};pos.set(S.focus,c);place(S.focus,c,-Math.PI/2,Math.PI*1.5,1);return pos}
+  place('0',rp,-Math.PI/2,Math.PI*1.5,1)
+  return pos
+}
+
+// ---- drawing: the DOM is built on a change, positions move on springs ----
+function wrap(text,r,size){const max=Math.max(6,Math.floor(r*1.75/(size*.52)));const words=String(text).split(/\s+/).filter(Boolean),out=[];let l=''
+  for(const w of words){if(!l)l=w;else if((l+' '+w).length<=max)l+=' '+w;else{out.push(l);l=w}}if(l)out.push(l)
+  const lim=r>80?3:4;if(out.length>lim){out.length=lim;out[lim-1]=out[lim-1].slice(0,max-1)+'…'}return out.map(x=>x.length>max?x.slice(0,max-1)+'…':x)}
+function el(tag,attrs,parent){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);parent?.append(e);return e}
+function draw(){
+  const pos=layout(),cur=S.meta?.current||''
+  edgesG.replaceChildren();nodesG.replaceChildren();S.els.clear();S.lines.clear()
+  $('empty').style.display=S.meta?'none':'grid'
+  if(!S.meta)return
+  if(S.focus&&!S.points.has(S.focus))S.focus=null
+  const f=S.focus&&S.points.get(S.focus)
+  $('topic').textContent=f?`${S.meta.topic||'Map'} › ${f.num}. ${f.title}`:S.meta.topic||'Discussion map'
+  $('back').hidden=!f
+  const pts=[...S.points.values()].filter(p=>inView(p.id))
+  $('stats').textContent=S.meta.seeding&&!pts.length?'Claude is laying out the opening points…':`${pts.filter(p=>p.done).length} of ${pts.length} resolved`
+  for(const p of pts){if(p.id===S.focus)continue;const d=vd(p.id);S.lines.set(p.id,el('line',{stroke:d===1?'var(--edge1)':'var(--edge2)','stroke-width':d===1?4:2.5,'stroke-linecap':'round'},edgesG))}
+  const drawNode=(key,label,num,d,p)=>{
+    const r=R(d),isNew=!S.seen.has(key)&&S.seen.size>0
+    const g=el('g',{class:'node'+(S.pending.has(key)?' pend':'')+(S.dropOn===key?' drop':''),tabindex:0,role:'button','aria-label':label,'data-key':key},nodesG)
+    const b=el('g',{class:'body'+(isNew?' pop':'')},g)
+    const done=p?.done
+    const fill=d===0?'var(--root)':done?'var(--done)':d===1?'var(--theme)':'var(--leaf)'
+    const ink=d===0||d===1||done?'#fff':'var(--ink)'
+    el('title',{},g).textContent=p?.forked?`${label} · has a chat of its own`:label
+    if(key===cur)el('circle',{class:'ring',r:r+7},b)
+    el('circle',{class:'target',r:r+12},b)
+    el('circle',{r,fill,stroke:d>=2&&!done?'var(--leafline)':'none','stroke-width':2.5},b)
+    const size=d===0?22:d===1?16:13,lines=wrap(label,r,size),lh=size*1.15,top=-((lines.length-1)*lh)/2+size*.35
+    if(num){const t=el('text',{y:top-lh*.95,'text-anchor':'middle','font-size':11,fill:ink,opacity:.75},b);t.textContent=num}
+    lines.forEach((l,i)=>{const t=el('text',{y:top+i*lh,'text-anchor':'middle','font-size':size,'font-weight':d===0?700:600,fill:ink},b);t.textContent=l})
+    if(done){const t=el('text',{y:r-12,'text-anchor':'middle','font-size':12,fill:'#fff'},b);t.textContent='✓'}
+    if(p?.busy)el('circle',{class:'busy',cx:r*.72,cy:-r*.72,r:6},b)
+    if(p?.forked){const f=el('g',{transform:`translate(${-r*.72},${-r*.72})`},b);el('circle',{r:11,fill:'var(--fork)',stroke:'var(--bg)','stroke-width':2},f)
+      el('path',{d:'M-3.5,-5.5V5.5M-3.5,1.5C-3.5,-2 3.5,-1 3.5,-5.5',fill:'none',stroke:'#fff','stroke-width':1.8,'stroke-linecap':'round'},f)}
+    S.els.set(key,g)
+    // A new point springs out of its parent.
+    if(!S.shown.has(key)){const from=S.shown.get(key==='0'?'':up(key))||pos.get(key);S.shown.set(key,{x:from.x,y:from.y,vx:0,vy:0})}
+  }
+  if(!S.focus)drawNode('0',S.meta.topic||'Topic','',0,null)
+  for(const p of pts.sort((a,b)=>vd(b.id)-vd(a.id)))drawNode(p.id,p.title,p.num,vd(p.id),p)
+  for(const k of [...S.shown.keys()])if(!S.els.has(k))S.shown.delete(k)
+  S.target=pos;for(const k of S.els.keys())S.seen.add(k)
+  place();animate()
+  apply()
+  if(!S.fitted&&pts.length&&innerWidth>0){S.fitted=true;requestAnimationFrame(()=>fit())}
+  drawSide()
+}
+/** Puts every node and line where it is shown now. */
+function place(){
+  for(const [k,g] of S.els){const s=S.shown.get(k);if(s)g.setAttribute('transform',`translate(${s.x.toFixed(1)},${s.y.toFixed(1)})`)}
+  for(const [k,l] of S.lines){const a=S.shown.get(k),b=S.shown.get(up(k));if(!a||!b)continue;l.setAttribute('x1',b.x);l.setAttribute('y1',b.y);l.setAttribute('x2',a.x);l.setAttribute('y2',a.y)}
+  if(S.dropOn)drawFx()
+}
+/** Springs: each node runs to its place, overshoots a little and settles. */
+function animate(){
+  if(calm){for(const [k,t] of S.target){const s=S.shown.get(k);if(s){s.x=t.x;s.y=t.y}}place();return}
+  if(S.raf)return
+  const step=()=>{
+    let busy=false
+    for(const [k,t] of S.target){const s=S.shown.get(k);if(!s)continue
+      if(S.drag&&S.drag.key===k&&S.drag.moved){s.x=t.x;s.y=t.y;s.vx=s.vy=0;continue}
+      s.vx=(s.vx+(t.x-s.x)*.16)*.72;s.vy=(s.vy+(t.y-s.y)*.16)*.72;s.x+=s.vx;s.y+=s.vy
+      if(Math.abs(t.x-s.x)+Math.abs(t.y-s.y)+Math.abs(s.vx)+Math.abs(s.vy)>.3)busy=true;else{s.x=t.x;s.y=t.y;s.vx=s.vy=0}}
+    place();S.raf=busy?requestAnimationFrame(step):0
+  }
+  S.raf=requestAnimationFrame(step)
+}
+function apply(){world.setAttribute('transform',`translate(${S.view.x},${S.view.y}) scale(${S.view.k})`)}
+function fit(){const pos=layout();if(!pos.size)return;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9
+  for(const [k,p] of pos){const r=R(vd(k))+10;x0=Math.min(x0,p.x-r);y0=Math.min(y0,p.y-r);x1=Math.max(x1,p.x+r);y1=Math.max(y1,p.y+r)}
+  const w=innerWidth,h=innerHeight-60,k=Math.min(1.4,Math.min(w/(x1-x0),h/(y1-y0))*.92)
+  S.view={k,x:w/2-(x0+x1)/2*k,y:60+h/2-(y0+y1)/2*k};apply()}
+function zoom(f,cx=innerWidth/2,cy=innerHeight/2){S.moved=true;const k=Math.min(3,Math.max(.2,S.view.k*f));S.view.x=cx-(cx-S.view.x)*k/S.view.k;S.view.y=cy-(cy-S.view.y)*k/S.view.k;S.view.k=k;apply()}
+function toWorld(e){return{x:(e.clientX-S.view.x)/S.view.k,y:(e.clientY-S.view.y)/S.view.k}}
+
+// ---- side: suggestions and the link to the session ----
+function drawSide(){
+  const side=$('side'),b=$('sugs');side.replaceChildren()
+  b.innerHTML=`Suggestions${S.sugs.length?`<span class="n">${S.sugs.length}</span>`:''}`
+  b.setAttribute('aria-expanded',S.sugOpen?'true':'false');side.classList.toggle('on',!!S.sugOpen)
+  if(!S.sugs.length){const c=document.createElement('div');c.className='card';c.innerHTML='<h4>Suggested by Claude</h4><p class="none">No suggestions for now.</p>';side.append(c)}
+  if(S.sugs.length){const c=document.createElement('div');c.className='card';c.innerHTML='<h4>Suggeriti da Claude</h4>'
+    for(const s of S.sugs){const at=S.points.get(s.parent);const row=document.createElement('div');row.className='sug';row.innerHTML=`<span>${esc(s.title)}${at?` <small style="color:var(--mute)">under ${esc(at.num)}</small>`:''}</span><button data-a="accept">Add</button><button data-a="drop">Dismiss</button>`
+      row.querySelector('[data-a=accept]').onclick=()=>act('accept',{sid:s.id});row.querySelector('[data-a=drop]').onclick=()=>act('drop',{sid:s.id});c.append(row)}
+    side.append(c)}
+  const fresh=Date.now()-S.bridgeAt<90000,l=$('link');l.textContent=fresh?'session connected':'session not connected';l.className=fresh?'':'off'
+  l.title=fresh?'Actions reach the Claude Code session in a second or two.':'Actions wait in a queue until the project\'s Claude Code session is open.'
+}
+
+// ---- actions go through the session, which owns the map ----
+async function act(kind,data={},key){
+  if(!db){toast('Database not available');return}
+  const aid=Date.now().toString(36)+Math.random().toString(36).slice(2,7)
+  // The page shows the result at once; the session confirms it (meta/map.settled).
+  const fn=preview(kind,data,aid)
+  if(fn){S.opt.push({aid,fn,at:Date.now(),kind});rebuild();draw()}
+  else if(key){S.pending.set(key,aid);draw()}
+  try{await db.doc('actions/'+aid).set({kind,...data,at:Date.now()});if(Date.now()-S.bridgeAt>=90000)toast('Queued: open the project\'s session')}
+  catch(e){S.opt=S.opt.filter(o=>o.aid!==aid);rebuild();draw();toast('Not sent: '+e.message)}
+}
+
+// ---- the result of an action, shown before the session confirms it ----
+function preview(kind,d,aid){
+  const before=new Set(S.base.points.keys())
+  const temp=(st,title,parent)=>{const dup=[...st.pts.values()].some(p=>!before.has(p.id)&&p.title===title&&(p.parent||'')===parent);if(!dup)st.pts.set('tmp-'+aid,{id:'tmp-'+aid,parent,title,num:'',done:false,closed:false,_last:aid})}
+  const gone=(st,id)=>{for(const k of [...st.pts.keys()]){let x=k,i=0;while(x&&i++<30){if(x===id){st.pts.delete(k);break}x=st.pts.get(x)?.parent}}}
+  switch(kind){
+    case 'rename':return st=>{const p=st.pts.get(d.id);if(p)p.title=d.title}
+    case 'topic':return st=>{if(st.meta)st.meta.topic=d.title}
+    case 'add':return st=>temp(st,d.title,d.parent||'')
+    case 'accept':{const s=S.sugs.find(x=>x.id===d.sid);return st=>{st.sugs=st.sugs.filter(x=>x.id!==d.sid);if(s)temp(st,s.title,st.pts.has(s.parent)?s.parent:'')}}
+    case 'drop':return st=>{st.sugs=st.sugs.filter(x=>x.id!==d.sid)}
+    case 'move':return st=>{const p=st.pts.get(d.id);if(p&&p.parent!==d.parent){p.parent=d.parent;p.x=p.y=null;p._last=aid;p._before=d.before||''}}
+    case 'merge':return st=>{if(!st.pts.has(d.id)||!st.pts.has(d.into))return;for(const p of st.pts.values())if(p.parent===d.id){p.parent=d.into;p._last=aid}
+      const a=st.pts.get(d.id),b=st.pts.get(d.into);if(a.forked)b.forked=true;if(a.summary||b.summary)b.busy=true;st.pts.delete(d.id);if(st.meta?.current===d.id)st.meta.current=d.into}
+    case 'delete':return st=>gone(st,d.id)
+    case 'reopen':return st=>{const p=st.pts.get(d.id);if(p){p.done=p.closed=false}}
+    case 'close':return st=>{const p=st.pts.get(d.id);if(p)p.busy=true}
+    case 'discuss':return st=>{if(st.meta)st.meta.current=d.id}
+  }
+  return null
+}
+/** What the page shows: the database, with the actions not yet confirmed on top. */
+function rebuild(){
+  const st={pts:new Map([...S.base.points].map(([k,v])=>[k,{...v,_num0:v.num}])),meta:S.base.meta&&{...S.base.meta},sugs:[...S.base.sugs]}
+  // An action the session never answers stops showing after a minute.
+  S.opt=S.opt.filter(o=>Date.now()-o.at<60000)
+  for(const o of S.opt){try{o.fn(st)}catch{}}
+  relabel(st.pts)
+  const d=S.drag
+  if(d?.moved&&d.key!=='0'&&st.pts.has(d.key))Object.assign(st.pts.get(d.key),{x:d.at.x,y:d.at.y})
+  if(d?.moved&&d.key==='0'&&st.meta)Object.assign(st.meta,{x:d.at.x,y:d.at.y})
+  S.points=st.pts;S.meta=st.meta;S.sugs=st.sugs
+}
+/** Labels from the tree, as the session works them out: a point that moved or is new goes last. */
+function relabel(pts){
+  const walk=(parent,prefix)=>{
+    const list=[...pts.values()].filter(p=>(p.parent&&pts.has(p.parent)?p.parent:'')===parent)
+      .sort((a,b)=>(a._last?1:0)-(b._last?1:0)||(a._last&&b._last?String(a._last).localeCompare(String(b._last)):byNum(a._num0||'0',b._num0||'0')))
+    for(const p of [...list])if(p._before){const at=list.findIndex(q=>q.id===p._before);if(at>=0){list.splice(list.indexOf(p),1);list.splice(list.findIndex(q=>q.id===p._before),0,p)}}
+    list.forEach((p,i)=>{p.num=prefix?`${prefix}.${i+1}`:`${i+1}`;walk(p.id,p.num)})
+  }
+  walk('','')
+}
+function closeMenu(){menu.classList.remove('on');S.menuFor=null}
+function showMenu(cx,cy){menu.classList.add('on');const w=menu.offsetWidth,h=menu.offsetHeight
+  menu.style.left=Math.max(8,Math.min(innerWidth-w-8,cx+14))+'px';menu.style.top=Math.max(8,Math.min(innerHeight-h-8,cy-20))+'px'
+  menu.querySelector('button')?.focus()}
+function openMenu(key,cx,cy){
+  closeMenu();S.menuFor=key;const isRoot=key==='0',p=S.points.get(key)
+  const title=isRoot?S.meta.topic:`${p.num}. ${p.title}`
+  const items=isRoot?[['Add a point…','add'],['Rename the topic…','topic']]
+   :[S.focus===key?['Back to the whole map','unzoom']:['Zoom into this point','zoom'],['Discuss in the main chat','discuss'],p.forked?['Go to the forked chat','goto']:['Fork into a new chat','fork'],p.closed?['Reopen the point','reopen']:['Resolve and summarize','close'],['Add a sub-point…','add'],['Rename…','rename'],['Delete…','delete']]
+  menu.innerHTML=`<h3>${esc(title)}</h3>${p?.summary?`<p class="sum">${esc(p.summary)}</p>`:''}`
+  for(const [label,a] of items){const b=document.createElement('button');b.textContent=label;b.setAttribute('role','menuitem');if(a==='delete')b.className='danger';b.onclick=()=>choose(a,key);menu.append(b)}
+  if(!isRoot)menu.insertAdjacentHTML('beforeend','<p class="hint">Drag it onto another point to merge them, next to one to hang it there.</p>')
+  showMenu(cx,cy)
+}
+function ask(label,initial,done){
+  const f=document.createElement('form');f.innerHTML=`<input aria-label="${esc(label)}" placeholder="${esc(label)}"><button>OK</button>`
+  const i=f.querySelector('input');i.value=initial||'';f.onsubmit=e=>{e.preventDefault();const v=i.value.trim();if(v){done(v);closeMenu()}}
+  menu.querySelectorAll('button,form,.sum,.hint').forEach(x=>x.remove());menu.append(f);i.focus();i.select()
+}
+function zoomTo(key){S.focus=key;S.shown.clear();S.seen.clear();S.moved=false;closeMenu();draw();fit()}
+function choose(a,key){
+  const p=S.points.get(key)
+  if(a==='zoom')return zoomTo(key)
+  if(a==='unzoom')return zoomTo(null)
+  if(a==='add')return ask(key==='0'?'Point title':'Sub-point title','',v=>act('add',{title:v,parent:key==='0'?'':key}))
+  if(a==='rename')return ask('New title',p.title,v=>act('rename',{id:key,title:v}))
+  if(a==='topic')return ask('Topic',S.meta.topic,v=>act('topic',{title:v}))
+  if(a==='delete'){const n=[...S.points.keys()].filter(k=>k!==key&&under(k,key)).length
+    menu.querySelectorAll('button,.sum,.hint').forEach(x=>x.remove())
+    const q=document.createElement('p');q.style.margin='0 8px 8px';q.textContent=n?`Delete the point and its ${n} sub-point${n>1?'s':''}?`:'Delete the point?'
+    const y=document.createElement('button');y.className='danger';y.textContent='Yes, delete';y.onclick=()=>{act('delete',{id:key},key);closeMenu()}
+    const no=document.createElement('button');no.textContent='Cancel';no.onclick=closeMenu;menu.append(q,y,no);y.focus();return}
+  act(a,{id:key},key);closeMenu()
+}
+
+// ---- dropping says what it does: on a point merges, next to one links to it ----
+const fxG=$('fx'),hint=$('hint')
+/** Where the dragged point would land: on a point (merge) or close to one (a new link). */
+function dropTarget(c,key){
+  // Judged on the real tree, not on the preview of the last one.
+  const sim=S.sim;S.sim=null
+  let best=null
+  for(const [k,s] of S.shown){if(k===key||under(k,key))continue
+    const r=R(vd(k)),gap=Math.hypot(c.x-s.x,c.y-s.y)
+    // A point reaches out to its own children: dropping among them means under it, not under one of them.
+    const ring=kids(k).filter(n=>n!==key).map(n=>S.shown.get(n)).filter(Boolean).map(q=>Math.hypot(q.x-s.x,q.y-s.y))
+    const zone=Math.max(r+R(vd(key))+60,ring.length?Math.min(Math.max(...ring)+30,r+280):0)
+    const mode=gap<r+10?(k==='0'?'move':'merge'):gap<zone?'move':null
+    if(!mode||(mode==='move'&&up(key)===k))continue
+    const score=mode==='merge'?gap/1e4:gap/zone
+    if(!best||score<best.score)best={key:k,mode,score}}
+  S.sim=sim
+  return best
+}
+const nameOf=k=>k==='0'?'the topic':`${S.points.get(k)?.num}. ${S.points.get(k)?.title}`
+/** The preview of the drop is the map itself: the tree is laid out as it would be, the springs carry it there. */
+function drawFx(){
+  const d=S.drag,on=S.dropOn
+  for(const [k,g] of S.els){g.classList.toggle('drop',!!on&&on.mode==='merge'&&k===on.key);g.classList.toggle('merging',!!on&&on.mode==='merge'&&!!d&&k===d.key);g.classList.toggle('adopt',!!on&&on.mode==='move'&&k===on.key)}
+  for(const [k,l] of S.lines){const isNew=!!on&&on.mode==='move'&&!!d&&k===d.key;l.classList.toggle('fresh',isNew)}
+}
+function showHint(){const on=S.dropOn
+  if(!on){hint.textContent='';return}
+  hint.textContent=on.mode==='merge'?`Release to merge with ${nameOf(on.key)}`:`Release to hang it under ${nameOf(on.key)}`
+}
+/** A merge waits a few seconds for "Undo": it cannot be undone once the session runs it. */
+function mergeLater(id,into){
+  const bar=$('undo'),aid='m'+Date.now().toString(36),name=nameOf(into)
+  const fn=preview('merge',{id,into},aid);S.opt.push({aid,fn,at:Date.now(),kind:'merge'});rebuild();draw()
+  clearTimeout(mergeLater.t);if(mergeLater.send)mergeLater.send()
+  const drop=()=>{S.opt=S.opt.filter(o=>o.aid!==aid);bar.classList.remove('on');mergeLater.send=null}
+  mergeLater.send=()=>{clearTimeout(mergeLater.t);drop();act('merge',{id,into})}
+  bar.querySelector('span').textContent=`Merged with ${name}`
+  bar.querySelector('button').onclick=()=>{clearTimeout(mergeLater.t);drop();rebuild();draw();toast('Merge undone')}
+  bar.classList.add('on');mergeLater.t=setTimeout(()=>mergeLater.send?.(),5000)
+}
+function cancelDrag(){const d=S.drag;if(!d)return;S.drag=null;S.dropOn=null;S.sim=null;showHint();for(const g of S.els.values())g.classList.remove('grab','dragging');rebuild();draw()}
+
+// ---- pointer: drag a node, click for its menu, drag the canvas to pan ----
+svg.addEventListener('pointerdown',e=>{
+  if(e.button!==0)return;closeMenu()
+  const g=e.target.closest('.node')
+  if(g){const key=g.dataset.key,pos=S.target.get(key)||layout().get(key),w=toWorld(e),p=S.points.get(key)
+    S.drag={key,dx:w.x-pos.x,dy:w.y-pos.y,sx:e.clientX,sy:e.clientY,moved:false,at:pos,from:{...pos},was:p?{x:p.x,y:p.y}:null};g.classList.add('grab')}
+  else{S.pan={sx:e.clientX,sy:e.clientY,vx:S.view.x,vy:S.view.y};svg.classList.add('panning')}
+  svg.setPointerCapture(e.pointerId)
+})
+svg.addEventListener('pointermove',e=>{
+  if(S.drag){const d=S.drag;if(!d.moved&&Math.hypot(e.clientX-d.sx,e.clientY-d.sy)<5)return
+    if(!d.moved){d.moved=true;S.els.get(d.key)?.classList.add('dragging')}
+    const w=toWorld(e),x=Math.round(w.x-d.dx),y=Math.round(w.y-d.dy)
+    if(d.key==='0')S.meta={...S.meta,x,y};else S.points.set(d.key,{...S.points.get(d.key),x,y});d.at={x,y}
+    const far=Math.hypot(x-d.from.x,y-d.from.y)>40
+    const on=d.key==='0'||d.key===S.focus||!far?null:dropTarget({x,y},d.key)
+    if(on?.key!==S.dropOn?.key||on?.mode!==S.dropOn?.mode){S.dropOn=on;S.sim=on&&{...on,key:d.key,on:on.key};drawFx();showHint()}
+    // Only positions changed: new targets, the springs do the rest.
+    S.target=layout();S.shown.get(d.key)&&Object.assign(S.shown.get(d.key),{x,y});animate()}
+  else if(S.pan){S.moved=true;S.view.x=S.pan.vx+e.clientX-S.pan.sx;S.view.y=S.pan.vy+e.clientY-S.pan.sy;apply()}
+})
+svg.addEventListener('pointerup',async e=>{
+  const d=S.drag;S.drag=null;S.pan=null;svg.classList.remove('panning')
+  for(const g of S.els.values())g.classList.remove('grab','dragging')
+  if(!d)return
+  if(!d.moved){openMenu(d.key,e.clientX,e.clientY);return}
+  const on=S.dropOn,sim=S.sim;S.dropOn=null;S.sim=null;showHint();drawFx()
+  if(on?.mode==='merge'){mergeLater(d.key,on.key);return}
+  // A new link: the point takes its place under the new parent.
+  if(on?.mode==='move'){const p=S.base.points.get(d.key);if(p)Object.assign(p,{x:null,y:null})
+    act('move',{id:d.key,parent:on.key==='0'?'':on.key,before:sim?.before||''});db?.doc('points/'+d.key).update({x:null,y:null}).catch(()=>{});return}
+  // Zoomed, the layout is automatic: a point dropped on empty space springs back.
+  if(S.focus){rebuild();draw();return}
+  // The new place is ours at once: a snapshot meanwhile does not pull it back.
+  if(d.key==='0'){if(S.base.meta)Object.assign(S.base.meta,d.at)}else if(S.base.points.has(d.key))Object.assign(S.base.points.get(d.key),d.at)
+  try{if(d.key==='0')await db?.doc('meta/map').update({x:d.at.x,y:d.at.y});else await db?.doc('points/'+d.key).update({x:d.at.x,y:d.at.y})}
+  catch(err){toast('Position not saved')}
+})
+svg.addEventListener('keydown',e=>{const g=e.target.closest?.('.node');if(g&&(e.key==='Enter'||e.key===' ')){e.preventDefault();const r=g.getBoundingClientRect();openMenu(g.dataset.key,r.right,r.top+r.height/2)}})
+svg.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY<0?1.12:1/1.12,e.clientX,e.clientY)},{passive:false})
+addEventListener('keydown',e=>{if(e.key==='Escape'){cancelDrag();closeMenu();if(S.sugOpen){S.sugOpen=false;drawSide()}}})
+$('sugs').onclick=()=>{S.sugOpen=!S.sugOpen;closeMenu();drawSide()}
+addEventListener('pointerdown',e=>{if(S.sugOpen&&!e.target.closest('#side,#sugs')){S.sugOpen=false;drawSide()}})
+$('back').onclick=()=>zoomTo(null);$('zin').onclick=()=>zoom(1.2);$('zout').onclick=()=>zoom(1/1.2);$('fit').onclick=fit
+$('tidy').onclick=async()=>{if(!db)return;const list=[...S.points.values()].filter(p=>Number.isFinite(p.x))
+  try{for(const p of list)await db.doc('points/'+p.id).update({x:null,y:null});if(Number.isFinite(S.meta?.x))await db.doc('meta/map').update({x:null,y:null});toast('Automatic layout')}catch(e){toast('Failed')}
+  for(const p of list)S.points.set(p.id,{...p,x:null,y:null});S.meta={...S.meta,x:null,y:null};draw();fit()}
+addEventListener('resize',()=>{if(!S.moved)fit();else apply()})
+
+// ---- data ----
+;(async()=>{
+  const t=setTimeout(()=>{if(!S.meta)$('empty').textContent='No data yet: open the project\'s Claude Code session and type /mentis.'},10000)
+  db=await window.claude?.use('db')
+  if(!db){$('empty').textContent='The map\'s database is not available in this view.';return}
+  // Each snapshot lands in S.base; the actions not yet confirmed go on top (rebuild).
+  const settle=list=>{const ids=String(list||'').split(' ').filter(Boolean),ok=new Set(ids.filter(x=>x[0]!=='!')),bad=new Set(ids.filter(x=>x[0]==='!').map(x=>x.slice(1)))
+    if(S.opt.some(o=>bad.has(o.aid)))toast('An action failed: the map is back as it was')
+    S.opt=S.opt.filter(o=>!ok.has(o.aid)&&!bad.has(o.aid))}
+  const redraw=()=>{rebuild();if(!S.drag?.moved)draw()}
+  db.doc('meta/map').onSnapshot(s=>{clearTimeout(t);S.base.meta=s.exists?{...s.data()}:null;settle(S.base.meta?.settled);redraw()},()=>{})
+  db.doc('meta/bridge').onSnapshot(s=>{S.bridgeAt=s.exists?(s.data().at||0):0;drawSide()},()=>{})
+  db.collection('points').onSnapshot(q=>{const next=new Map();for(const d of q.docs){const v=d.data();if(v&&v.num)next.set(d.id,{...v,id:d.id,parent:v.parent??''})}S.base.points=next;redraw()},()=>{})
+  db.collection('suggestions').onSnapshot(q=>{S.base.sugs=q.docs.map(d=>({id:d.id,...d.data()}));rebuild();drawSide()},()=>{})
+  db.collection('actions').onSnapshot(q=>{const open=new Set(q.docs.map(d=>d.id));let changed=false;for(const [k,id] of S.pending)if(!open.has(id)){S.pending.delete(k);changed=true}if(changed)draw()},()=>{})
+  // While this page is open and in view, the session checks for its actions every second.
+  const here=()=>{if(document.visibilityState==='visible')db.doc('actions/_viewer').set({kind:'viewer',at:Date.now()}).catch(()=>{})}
+  here();setInterval(here,20000);document.addEventListener('visibilitychange',here)
+  setInterval(()=>{if(S.opt.length){rebuild();draw()}drawSide()},15000)
+})()
+}
+</script>
+</body></html>

@@ -1,0 +1,10 @@
+{
+  "name": "mentis",
+  "version": "0.1.0",
+  "description": "Discussion map beside the chat: one focused side chat per point, stored under .mentis/",
+  "types": "./types/index.d.ts",
+  "license": "MIT",
+  "author": {
+    "name": "liborio7"
+  }
+}
