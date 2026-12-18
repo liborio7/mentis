@@ -72,11 +72,18 @@ export async function startDiscussion($: $, topic: string, source?: string): Pro
   }
   await startMap($, clean, source)
   await openMap($)
-  // Submitted once the command has ended: a command.run hook may not wait on
-  // the turn it holds.
+  // First with the person's consent while their act (the typed /mentis, the
+  // Start button) still holds; where the engine refuses that, once the command
+  // has ended, as a turn of its own. A refusal says why.
   const text = seedPrompt(clean, source)
-  $.clock.after(0, () => {
-    $.prompt.submit({ text }).catch(() => $.ui.toast('mentis: could not start Claude on the opening points.'))
+  const consent = (source ? `Typed /mentis from ${source}` : `Typed /mentis ${clean}`).slice(0, 4096)
+  const why = (err: unknown) => (err instanceof Error ? err.message : String(err))
+  await $.prompt.submit({ text, consent }).catch((first: unknown) => {
+    $.clock.after(0, () => {
+      $.prompt.submit({ text }).catch((second: unknown) =>
+        $.ui.toast(`mentis: could not start Claude on the opening points: ${why(second)} (with consent: ${why(first)})`),
+      )
+    })
   })
 
   return 'started'
